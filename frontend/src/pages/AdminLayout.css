@@ -1,0 +1,21 @@
+.admin-layout {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+
+/* Sidebar fixed width */
+.sidebar {
+  width: 240px;
+  min-width: 240px;
+  background: #ffffff;
+  border-right: 1px solid #e5e7eb;
+}
+
+/* Main Content takes remaining space */
+.main-content {
+  flex: 1;
+  padding: 30px;
+  overflow-x: hidden;
+}
