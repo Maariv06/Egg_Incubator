@@ -140,6 +140,30 @@ const QuotationManager = () => {
     status: 'Draft'
   });
 
+    // Function to generate quotation number (Year + Serial) - EXACT format like 20260001
+  // Function to generate quotation number (Year + Serial) - Format: 20260001
+const generateQuotationNumber = () => {
+  const currentYear = new Date().getFullYear();
+  const yearPrefix = currentYear.toString();
+  
+  // Get the highest quotation number from existing quotations
+  let maxSerial = 0;
+  
+  if (quotations && quotations.length > 0) {
+    quotations.forEach(qtn => {
+      if (qtn.quotationNumber && qtn.quotationNumber.startsWith(yearPrefix)) {
+        const serial = parseInt(qtn.quotationNumber.substring(4));
+        if (!isNaN(serial) && serial > maxSerial) {
+          maxSerial = serial;
+        }
+      }
+    });
+  }
+  
+  const newSerial = (maxSerial + 1).toString().padStart(4, '0');
+  return `${yearPrefix}${newSerial}`;
+};
+
   const generateSubject = () => {
     const setter = formData.setterCapacity;
     const hatchery = formData.hatcheryCapacity;
@@ -618,309 +642,335 @@ const QuotationManager = () => {
   };
 
   const generatePrintHTML = (quotation) => {
-    const showStampSeal = quotation?.showStampAndSeal === true;
-    const bank = quotation?.bankDetails;
-    const hasBankDetails = bank && bank.accountNumber && bank.ifscCode;
-    
-    const getUniqueArray = (arr) => {
-      if (!Array.isArray(arr)) return [];
-      return [...new Set(arr)];
-    };
-    
-    const uniqueTechFeatures = getUniqueArray(quotation?.technicalFeatures);
-    const uniqueControlSystem = getUniqueArray(quotation?.controlSystem);
-    const uniqueReliability = getUniqueArray(quotation?.reliabilityChecks);
-    const uniqueScopeOfWork = getUniqueArray(quotation?.scopeOfWork);
-    const uniquePaymentTerms = getUniqueArray(quotation?.paymentTerms);
-    const uniqueTermsConditions = getUniqueArray(quotation?.termsAndConditions);
-    const uniqueEstimationItems = getUniqueArray(quotation?.estimationItems);
-    
-    return `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Quotation - ${quotation?.quotationNumber || 'Preview'}</title>
-          <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-          <style>
-            * { margin: 0; padding: 0; box-sizing: border-box; }
-            body { font-family: 'Inter', sans-serif; padding: 40px; background: #f5f5f5; }
-            .quotation-pdf { max-width: 900px; margin: 0 auto; background: white; padding: 50px; line-height: 1.6; color: #1e293b; box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
-            .pdf-header { text-align: center; margin-bottom: 40px; padding-bottom: 25px; border-bottom: 3px solid #2c3e66; }
-            .logo-container { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 20px; }
-            .logo-image { width: 280px; height: auto; object-fit: contain; margin-bottom: 15px; }
-            .estimation-title { font-size: 22px; font-weight: 800; color: #2c3e66; letter-spacing: 2px; }
-            .from-section { margin-bottom: 25px; line-height: 1.6; font-size: 14px; border-bottom: 1px solid #cbd5e1; padding-bottom: 15px; }
-            .to-section { background: #f8fafc; padding: 15px; border-radius: 8px; border-left: 4px solid #2c3e66; margin-bottom: 25px; line-height: 1.6; font-size: 14px; }
-            .details-section { margin-bottom: 25px; line-height: 1.6; font-size: 14px; }
-            .greeting, .message { margin: 20px 0; font-size: 14px; }
-            .section-heading { font-size: 18px; font-weight: 700; color: #2c3e66; margin: 35px 0 15px 0; border-left: 4px solid #2c3e66; padding-left: 15px; }
-            .section-heading:first-of-type { margin-top: 0; }
-            .section-divider { height: 3px; background: linear-gradient(90deg, #2c3e66 0%, #3b5a8c 30%, #cbd5e1 70%, transparent 100%); margin: 25px 0 20px 0; border-radius: 2px; }
-            .overview-item, .feature-item, .control-item { margin: 8px 0; font-size: 14px; padding-left: 20px; }
-            .check-items { background: #f0f9ff; padding: 20px; border-radius: 10px; margin: 20px 0; border: 1px solid #bae6fd; }
-            .check-items div { margin: 6px 0; font-size: 14px; }
-            .estimation-table { width: 100%; border-collapse: collapse; margin: 25px 0; }
-            .estimation-table th, .estimation-table td { border: 1px solid #cbd5e1; padding: 12px 15px; text-align: left; font-size: 14px; }
-            .estimation-table th { background: #f1f5f9; font-weight: 700; color: #2c3e66; }
-            .estimation-table td:last-child { text-align: right; }
-            .installation-req, .terms-conditions { margin: 15px 0; font-size: 14px; line-height: 1.8; }
-            .installation-req div, .terms-conditions div { margin: 8px 0; }
-            .bank-details { background: #f1f5f9; padding: 15px; border-radius: 8px; margin: 15px 0; font-size: 13px; border-left: 3px solid #2c3e66; }
-            .bank-details strong { color: #2c3e66; }
-            .footer-info { margin-top: 50px; padding-top: 25px; border-top: 2px solid #cbd5e1; text-align: center; font-size: 12px; color: #64748b; }
-            .footer-info div { margin: 5px 0; }
-            .closing { margin: 30px 0 20px 0; font-size: 14px; font-style: italic; color: #2c3e66; }
-            .validity-note { margin-top: 25px; padding-top: 20px; border-top: 1px solid #cbd5e1; font-size: 12px; color: #b91c1c; }
-            .signature-section { margin-top: 40px; }
-            .signature-header { font-weight: bold; margin-bottom: 20px; }
-            .signature-images { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-            .signature-image-left img, .signature-image-right img { max-height: 200px; width: auto; }
-            .payment-terms-list { margin: 10px 0; padding-left: 30px; }
-            .payment-terms-list div { margin: 5px 0; }
-            .horizontal-line { border-top: 2px solid #2c3e66; margin: 20px 0; width: 100%; }
+  const showStampSeal = quotation?.showStampAndSeal === true;
+  const bank = quotation?.bankDetails;
+  const hasBankDetails = bank && bank.accountNumber && bank.ifscCode;
+  
+  const getUniqueArray = (arr) => {
+    if (!Array.isArray(arr)) return [];
+    return [...new Set(arr)];
+  };
+  
+  const uniqueTechFeatures = getUniqueArray(quotation?.technicalFeatures);
+  const uniqueControlSystem = getUniqueArray(quotation?.controlSystem);
+  const uniqueReliability = getUniqueArray(quotation?.reliabilityChecks);
+  const uniqueScopeOfWork = getUniqueArray(quotation?.scopeOfWork);
+  const uniquePaymentTerms = getUniqueArray(quotation?.paymentTerms);
+  const uniqueTermsConditions = getUniqueArray(quotation?.termsAndConditions);
+  const uniqueEstimationItems = getUniqueArray(quotation?.estimationItems);
+  
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>Quotation - ${quotation?.quotationNumber || 'Preview'}</title>
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+        <style>
+          * { margin: 0; padding: 0; box-sizing: border-box; }
+          body { font-family: 'Inter', sans-serif; padding: 40px; background: #f5f5f5; }
+          .quotation-pdf { max-width: 900px; margin: 0 auto; background: white; padding: 50px; line-height: 1.6; color: #1e293b; box-shadow: 0 10px 40px rgba(0,0,0,0.1); position: relative; }
+          
+          .pdf-header { text-align: center; margin-bottom: 40px; padding-bottom: 25px; border-bottom: 3px solid #2c3e66; }
+          .logo-container { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 20px; }
+          .logo-image { width: 280px; height: auto; object-fit: contain; margin-bottom: 15px; }
+          .estimation-title { font-size: 22px; font-weight: 800; color: #2c3e66; letter-spacing: 2px; }
+          
+          /* Quotation Number - Right Side with Black Color */
+          .from-section { 
+            margin-bottom: 25px; 
+            line-height: 1.6; 
+            font-size: 14px; 
+            border-bottom: 1px solid #cbd5e1; 
+            padding-bottom: 15px;
+            position: relative;
+          }
+          .quotation-number {
+            position: absolute;
+            top: 0;
+            right: 0;
+            font-size: 14px;
+            font-weight: 500;
+            color: #000000;
+          }
+          .quotation-number strong {
+            color: #000000;
+            font-weight: 600;
+          }
+          
+          .to-section { background: #f8fafc; padding: 15px; border-radius: 8px; border-left: 4px solid #2c3e66; margin-bottom: 25px; line-height: 1.6; font-size: 14px; }
+          .details-section { margin-bottom: 25px; line-height: 1.6; font-size: 14px; }
+          .greeting, .message { margin: 20px 0; font-size: 14px; }
+          .section-heading { font-size: 18px; font-weight: 700; color: #2c3e66; margin: 35px 0 15px 0; border-left: 4px solid #2c3e66; padding-left: 15px; }
+          .section-heading:first-of-type { margin-top: 0; }
+          .section-divider { height: 3px; background: linear-gradient(90deg, #2c3e66 0%, #3b5a8c 30%, #cbd5e1 70%, transparent 100%); margin: 25px 0 20px 0; border-radius: 2px; }
+          .overview-item, .feature-item, .control-item { margin: 8px 0; font-size: 14px; padding-left: 20px; }
+          .check-items { background: #f0f9ff; padding: 20px; border-radius: 10px; margin: 20px 0; border: 1px solid #bae6fd; }
+          .check-items div { margin: 6px 0; font-size: 14px; }
+          .estimation-table { width: 100%; border-collapse: collapse; margin: 25px 0; }
+          .estimation-table th, .estimation-table td { border: 1px solid #cbd5e1; padding: 12px 15px; text-align: left; font-size: 14px; }
+          .estimation-table th { background: #f1f5f9; font-weight: 700; color: #2c3e66; }
+          .estimation-table td:last-child { text-align: right; }
+          .installation-req, .terms-conditions { margin: 15px 0; font-size: 14px; line-height: 1.8; }
+          .installation-req div, .terms-conditions div { margin: 8px 0; }
+          .bank-details { background: #f1f5f9; padding: 15px; border-radius: 8px; margin: 15px 0; font-size: 13px; border-left: 3px solid #2c3e66; }
+          .bank-details strong { color: #2c3e66; }
+          .footer-info { margin-top: 50px; padding-top: 25px; border-top: 2px solid #cbd5e1; text-align: center; font-size: 12px; color: #64748b; }
+          .footer-info div { margin: 5px 0; }
+          .closing { margin: 30px 0 20px 0; font-size: 14px; font-style: italic; color: #2c3e66; }
+          .validity-note { margin-top: 25px; padding-top: 20px; border-top: 1px solid #cbd5e1; font-size: 12px; color: #b91c1c; }
+          .signature-section { margin-top: 40px; }
+          .signature-header { font-weight: bold; margin-bottom: 20px; }
+          .signature-images { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+          .signature-image-left img, .signature-image-right img { max-height: 200px; width: auto; }
+          .payment-terms-list { margin: 10px 0; padding-left: 30px; }
+          .payment-terms-list div { margin: 5px 0; }
+          .horizontal-line { border-top: 2px solid #2c3e66; margin: 20px 0; width: 100%; }
 
-            /* FIX: Force layout image to stay on a single page */
-            .layout-section {
-              page-break-inside: avoid !important;
-              break-inside: avoid !important;
-              break-after: avoid !important;
-              page-break-after: avoid !important;
-              margin: 25px 0;
-            }
+          /* FIX: Force layout image to stay on a single page */
+          .layout-section {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            break-after: avoid !important;
+            page-break-after: avoid !important;
+            margin: 25px 0;
+          }
 
-            .layout-image {
-              text-align: center;
-              margin: 20px 0;
-              border: 1px solid #e2e8f0;
-              border-radius: 10px;
-              padding: 15px;
-              background: #f8fafc;
-              page-break-inside: avoid !important;
-              break-inside: avoid !important;
-              break-before: avoid !important;
-              break-after: avoid !important;
-              page-break-before: avoid !important;
-              page-break-after: avoid !important;
-            }
+          .layout-image {
+            text-align: center;
+            margin: 20px 0;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 15px;
+            background: #f8fafc;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            break-before: avoid !important;
+            break-after: avoid !important;
+            page-break-before: avoid !important;
+            page-break-after: avoid !important;
+          }
 
-            .layout-image img {
-              max-width: 100%;
-              height: auto;
-              max-height: 250px;
-              object-fit: contain;
-              page-break-inside: avoid !important;
-              break-inside: avoid !important;
-            }
+          .layout-image img {
+            max-width: 100%;
+            height: auto;
+            max-height: 250px;
+            object-fit: contain;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+          }
 
-            .layout-description {
-              background: #f8fafc;
-              padding: 20px;
-              border-radius: 10px;
-              font-size: 14px;
-              margin-top: 20px;
-              white-space: pre-wrap;
-              border: 1px solid #e2e8f0;
-              page-break-inside: avoid !important;
-              break-inside: avoid !important;
-            }
+          .layout-description {
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 10px;
+            font-size: 14px;
+            margin-top: 20px;
+            white-space: pre-wrap;
+            border: 1px solid #e2e8f0;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+          }
 
-            .no-break {
-              page-break-inside: avoid !important;
-              break-inside: avoid !important;
-            }
+          .no-break {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+          }
 
-            .section-heading {
-              page-break-after: avoid !important;
-              break-after: avoid !important;
-            }
+          .section-heading {
+            page-break-after: avoid !important;
+            break-after: avoid !important;
+          }
 
-            .section-divider {
-              page-break-after: avoid !important;
-              break-after: avoid !important;
-            }
+          .section-divider {
+            page-break-after: avoid !important;
+            break-after: avoid !important;
+          }
 
-            @media print {
-              body { padding: 0; margin: 0; background: white; }
-              .quotation-pdf { padding: 20px; box-shadow: none; max-width: 100%; }
-              .layout-image { page-break-inside: avoid !important; break-inside: avoid !important; }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="quotation-pdf">
-            <div class="pdf-header">
-              <div class="logo-container">
-                <img src="${logo}" alt="Company Logo" class="logo-image" style="width: 280px;" />
-                <div class="estimation-title">ESTIMATION & PROPOSAL</div>
-              </div>
-            </div>
-
-            <div class="from-section">
-              <strong>From:</strong><br />
-              PICS Technology Solutions<br />
-              Egg Incubator Manufacturing & Services
-            </div>
-
-            <div class="to-section">
-              <strong>To:</strong><br />
-              ${quotation?.toName?.split('\n').map(line => `${line}<br>`).join('') || ''}
-            </div>
-
-            <div class="details-section">
-              <p><strong>Date:</strong> ${quotation?.date || ''}</p>
-              <p><strong>Subject:</strong> ${quotation?.subject || ''}</p>
-            </div>
-
-            <p class="greeting">Dear Sir/Madam,</p>
-            <p class="message">We thank you for your enquiry and are pleased to submit our proposal for the design, manufacturing, supply, and installation of a fully automatic egg incubator and hatchery system.</p>
-            
-            <h3 class="section-heading">Project Overview</h3>
-            <div class="project-overview">
-              <div class="overview-item">• Setter Capacity: ${parseInt(quotation?.projectOverview?.setterCapacity || 0).toLocaleString()} Eggs</div>
-              <div class="overview-item">• Hatchery Capacity: ${parseInt(quotation?.projectOverview?.hatcheryCapacity || 0).toLocaleString()} Eggs</div>
-              <div class="overview-item">• System Type: ${quotation?.projectOverview?.systemType || ''}</div>
-              <div class="overview-item">• Application: ${quotation?.projectOverview?.application || ''}</div>
-            </div>
-            
-            <div class="section-divider"></div>
-            
-            <h3 class="section-heading">Technical Features</h3>
-            <div class="technical-features">
-              ${uniqueTechFeatures.map(feature => `<div class="feature-item">• ${feature}</div>`).join('')}
-            </div>
-            
-            <div class="section-divider"></div>
-            
-            <h3 class="section-heading">Control System & Automation</h3>
-            <div class="control-system">
-              ${uniqueControlSystem.map(line => `<div class="control-item">• ${line}</div>`).join('')}
-            </div>
-            <div class="check-items">
-              ${uniqueReliability.map(item => `<div>✓ ${item}</div>`).join('')}
-            </div>
-            
-            <div class="section-divider"></div>
-            
-            <h3 class="section-heading">Project Estimation</h3>
-            <table class="estimation-table">
-              <thead>
-                <tr><th>Description</th><th>Amount (₹)</th></tr>
-              </thead>
-              <tbody>
-                ${uniqueEstimationItems.map(item => `
-                  <tr>
-                    <td>${item.description}</td>
-                    <td>₹ ${parseFloat(item.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-            
-            <div class="section-divider"></div>
-            
-            <h3 class="section-heading">Scope of Work</h3>
-            <div class="scope-work">
-              ${uniqueScopeOfWork.map(item => `<div>• ${item}</div>`).join('')}
-            </div>
-            
-            <div class="section-divider"></div>
-            
-            <h3 class="section-heading">Installation Requirement</h3>
-            <div class="installation-req">
-              ${quotation?.minSpaceRequired ? `<div><strong>Minimum space required:</strong> ${quotation.minSpaceRequired}</div>` : ''}
-              ${quotation?.recommendedSpace ? `<div><strong>Recommended space:</strong> ${quotation.recommendedSpace}</div>` : ''}
-              ${quotation?.ventilationPower ? `<div><strong>Ventilation & Power:</strong> ${quotation.ventilationPower}</div>` : ''}
-            </div>
-            
-            <div class="section-divider"></div>
-            
-            <h3 class="section-heading">Layout & Dimensions</h3>
-            <div class="layout-section no-break">
-              ${quotation?.layoutImage ? `
-                <div class="layout-image">
-                  <img src="${quotation.layoutImage}" alt="System Layout" style="max-width: 100%; max-height: 250px;" />
-                </div>
-              ` : ''}
-              ${quotation?.layoutDescription ? `
-                <div class="layout-description">
-                  ${quotation.layoutDescription.replace(/\n/g, '<br>')}
-                </div>
-              ` : ''}
-            </div>
-            
-            <div class="section-divider"></div>
-            
-            <h3 class="section-heading">Terms & Conditions</h3>
-            <div class="terms-conditions">
-              <div><strong>Delivery Time:</strong> ${quotation?.deliveryTime || '60-90 Days from order confirmation'}</div>
-              <div><strong>Warranty:</strong> ${quotation?.warranty || '1 Year'}</div>
-              <div><strong>Payment Terms:</strong></div>
-              <div class="payment-terms-list">
-                ${uniquePaymentTerms.map(term => `<div>• ${term}</div>`).join('')}
-              </div>
-              ${uniqueTermsConditions.length > 0 ? `
-                <div><strong>Additional Terms:</strong></div>
-                <div class="payment-terms-list">
-                  ${uniqueTermsConditions.map(term => `<div>• ${term}</div>`).join('')}
-                </div>
-              ` : ''}
-              <div class="horizontal-line"></div>
-              ${hasBankDetails ? `
-                <div class="bank-details">
-                  <strong>Bank Details for Payment:</strong><br />
-                  Account Name: ${bank.accountName || ''}<br />
-                  Account Number: ${bank.accountNumber || ''}<br />
-                  IFSC Code: ${bank.ifscCode || ''}<br />
-                  Bank Name: ${bank.bankName || ''}<br />
-                  Branch: ${bank.branch || ''}
-                </div>
-              ` : ''}
-            </div>
-            
-            <div class="section-divider"></div>
-            
-            <div class="closing">We assure you of high performance, reliability, and long-term service support.</div>
-            <div class="closing">We look forward to your valuable order and a successful business relationship.</div>
-            
-            <div class="validity-note">
-              <strong>Note:</strong> ${quotation?.validityNote || 'This quotation is valid for 20 days only. Prices may vary after the validity period based on raw material cost changes.'}
-            </div>
-            
-            <div class="signature-section no-break">
-              <div class="signature-header">For PICS Technology Solutions</div>
-              ${showStampSeal ? `
-                <div class="signature-images" style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
-                  <div class="signature-image-left">
-                    <img src="${picStamp}" alt="Company Stamp" style="width: 250px; max-height: 250px;" />
-                  </div>
-                  <div class="signature-image-right">
-                    <img src="${sealImg}" alt="Company Seal" style="width: 250px; max-height: 250px;" />
-                  </div>
-                </div>
-              ` : ''}
-            </div>
-            
-            <div class="footer-info">
-              <div><strong>Address:</strong> 4/579, Kamaraj Nagar, Kadayalur, Kadayanallur (Taluk), Tenkasi (Dist) - 627857</div>
-              <div><strong>Phone:</strong> 63799 54120 | 81487 90953</div>
-              <div><strong>Email:</strong> picstechs@gmail.com</div>
-              <div><strong>GST No:</strong> 33CGPPP3557E12Q</div>
+          @media print {
+            body { padding: 0; margin: 0; background: white; }
+            .quotation-pdf { padding: 20px; box-shadow: none; max-width: 100%; }
+            .layout-image { page-break-inside: avoid !important; break-inside: avoid !important; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="quotation-pdf">
+          <div class="pdf-header">
+            <div class="logo-container">
+              <img src="${logo}" alt="Company Logo" class="logo-image" style="width: 280px;" />
+              <div class="estimation-title">ESTIMATION & PROPOSAL</div>
             </div>
           </div>
-          <script>
-            window.onload = () => {
-              setTimeout(() => {
-                window.print();
-                window.onafterprint = () => {
-                  window.close();
-                };
-              }, 500);
-            };
-          <\/script>
-        </body>
-      </html>
-    `;
-  };
+
+          <div class="from-section">
+            <div class="quotation-number">
+              <strong>Quotation No:</strong> ${quotation?.quotationNumber || 'DRAFT'}
+            </div>
+            <strong>From:</strong><br />
+            PICS Technology Solutions<br />
+            Egg Incubator Manufacturing & Services
+          </div>
+
+          <div class="to-section">
+            <strong>To:</strong><br />
+            ${quotation?.toName?.split('\n').map(line => `${line}<br>`).join('') || ''}
+          </div>
+
+          <div class="details-section">
+            <p><strong>Date:</strong> ${quotation?.date || ''}</p>
+            <p><strong>Subject:</strong> ${quotation?.subject || ''}</p>
+          </div>
+
+          <p class="greeting">Dear Sir/Madam,</p>
+          <p class="message">We thank you for your enquiry and are pleased to submit our proposal for the design, manufacturing, supply, and installation of a fully automatic egg incubator and hatchery system.</p>
+          
+          <h3 class="section-heading">Project Overview</h3>
+          <div class="project-overview">
+            <div class="overview-item">• Setter Capacity: ${parseInt(quotation?.projectOverview?.setterCapacity || 0).toLocaleString()} Eggs</div>
+            <div class="overview-item">• Hatchery Capacity: ${parseInt(quotation?.projectOverview?.hatcheryCapacity || 0).toLocaleString()} Eggs</div>
+            <div class="overview-item">• System Type: ${quotation?.projectOverview?.systemType || ''}</div>
+            <div class="overview-item">• Application: ${quotation?.projectOverview?.application || ''}</div>
+          </div>
+          
+          <div class="section-divider"></div>
+          
+          <h3 class="section-heading">Technical Features</h3>
+          <div class="technical-features">
+            ${uniqueTechFeatures.map(feature => `<div class="feature-item">• ${feature}</div>`).join('')}
+          </div>
+          
+          <div class="section-divider"></div>
+          
+          <h3 class="section-heading">Control System & Automation</h3>
+          <div class="control-system">
+            ${uniqueControlSystem.map(line => `<div class="control-item">• ${line}</div>`).join('')}
+          </div>
+          <div class="check-items">
+            ${uniqueReliability.map(item => `<div>✓ ${item}</div>`).join('')}
+          </div>
+          
+          <div class="section-divider"></div>
+          
+          <h3 class="section-heading">Project Estimation</h3>
+          <table class="estimation-table">
+            <thead>
+              <tr><th>Description</th><th>Amount (₹)</th></tr>
+            </thead>
+            <tbody>
+              ${uniqueEstimationItems.map(item => `
+                <tr>
+                  <td>${item.description}</td>
+                  <td>₹ ${parseFloat(item.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+           </table>
+          
+          <div class="section-divider"></div>
+          
+          <h3 class="section-heading">Scope of Work</h3>
+          <div class="scope-work">
+            ${uniqueScopeOfWork.map(item => `<div>• ${item}</div>`).join('')}
+          </div>
+          
+          <div class="section-divider"></div>
+          
+          <h3 class="section-heading">Installation Requirement</h3>
+          <div class="installation-req">
+            ${quotation?.minSpaceRequired ? `<div><strong>Minimum space required:</strong> ${quotation.minSpaceRequired}</div>` : ''}
+            ${quotation?.recommendedSpace ? `<div><strong>Recommended space:</strong> ${quotation.recommendedSpace}</div>` : ''}
+            ${quotation?.ventilationPower ? `<div><strong>Ventilation & Power:</strong> ${quotation.ventilationPower}</div>` : ''}
+          </div>
+          
+          <div class="section-divider"></div>
+          
+          <h3 class="section-heading">Layout & Dimensions</h3>
+          <div class="layout-section no-break">
+            ${quotation?.layoutImage ? `
+              <div class="layout-image">
+                <img src="${quotation.layoutImage}" alt="System Layout" style="max-width: 100%; max-height: 250px;" />
+              </div>
+            ` : ''}
+            ${quotation?.layoutDescription ? `
+              <div class="layout-description">
+                ${quotation.layoutDescription.replace(/\n/g, '<br>')}
+              </div>
+            ` : ''}
+          </div>
+          
+          <div class="section-divider"></div>
+          
+          <h3 class="section-heading">Terms & Conditions</h3>
+          <div class="terms-conditions">
+            <div><strong>Delivery Time:</strong> ${quotation?.deliveryTime || '60-90 Days from order confirmation'}</div>
+            <div><strong>Warranty:</strong> ${quotation?.warranty || '1 Year'}</div>
+            <div><strong>Payment Terms:</strong></div>
+            <div class="payment-terms-list">
+              ${uniquePaymentTerms.map(term => `<div>• ${term}</div>`).join('')}
+            </div>
+            ${uniqueTermsConditions.length > 0 ? `
+              <div><strong>Additional Terms:</strong></div>
+              <div class="payment-terms-list">
+                ${uniqueTermsConditions.map(term => `<div>• ${term}</div>`).join('')}
+              </div>
+            ` : ''}
+            <div class="horizontal-line"></div>
+            ${hasBankDetails ? `
+              <div class="bank-details">
+                <strong>Bank Details for Payment:</strong><br />
+                Account Name: ${bank.accountName || ''}<br />
+                Account Number: ${bank.accountNumber || ''}<br />
+                IFSC Code: ${bank.ifscCode || ''}<br />
+                Bank Name: ${bank.bankName || ''}<br />
+                Branch: ${bank.branch || ''}
+              </div>
+            ` : ''}
+          </div>
+          
+          <div class="section-divider"></div>
+          
+          <div class="closing">We assure you of high performance, reliability, and long-term service support.</div>
+          <div class="closing">We look forward to your valuable order and a successful business relationship.</div>
+          
+          <div class="validity-note">
+            <strong>Note:</strong> ${quotation?.validityNote || 'This quotation is valid for 20 days only. Prices may vary after the validity period based on raw material cost changes.'}
+          </div>
+          
+          <div class="signature-section no-break">
+            <div class="signature-header">For PICS Technology Solutions</div>
+            ${showStampSeal ? `
+              <div class="signature-images" style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
+                <div class="signature-image-left">
+                  <img src="${picStamp}" alt="Company Stamp" style="width: 250px; max-height: 250px;" />
+                </div>
+                <div class="signature-image-right">
+                  <img src="${sealImg}" alt="Company Seal" style="width: 250px; max-height: 250px;" />
+                </div>
+              </div>
+            ` : ''}
+          </div>
+          
+          <div class="footer-info">
+            <div><strong>Address:</strong> 4/579, Kamaraj Nagar, KADAYALURUTTI, Kadayanallur (Taluk), Tenkasi (Dist) - 627857</div>
+            <div><strong>Phone:</strong> 63799 54120 | 81487 90953</div>
+            <div><strong>Email:</strong> picstechs@gmail.com</div>
+            <div><strong>GST No:</strong> 33CGPPP3557E12Q</div>
+          </div>
+        </div>
+        <script>
+          window.onload = () => {
+            setTimeout(() => {
+              window.print();
+              window.onafterprint = () => {
+                window.close();
+              };
+            }, 500);
+          };
+        <\/script>
+      </body>
+    </html>
+  `;
+};
 
   const handleDirectPrint = (quotation) => {
     const printContent = generatePrintHTML(quotation);
@@ -1232,11 +1282,14 @@ const QuotationManager = () => {
             <div className="preview-content" ref={pdfContentRef}>
               <div className="quotation-pdf">
                 <div className="pdf-header"><Logo /></div>
-                <div className="from-section">
-                  <strong>From:</strong><br />
-                  PICS Technology Solutions<br />
-                  Egg Incubator Manufacturing & Services
-                </div>
+                <div className="from-section" style={{ position: 'relative' }}>
+  <div style={{ position: 'absolute', top: '0', right: '0', fontSize: '14px', fontWeight: '500', color: '#000000' }}>
+    <strong>Quotation No:</strong> {previewQuotation.quotationNumber || 'DRAFT'}
+  </div>
+  <strong>From:</strong><br />
+  PICS Technology Solutions<br />
+  Egg Incubator Manufacturing & Services
+</div>
                 <div className="to-section"><strong>To:</strong><br />{previewQuotation.toName?.split('\n').map((line, i) => <span key={i}>{line}<br /></span>)}</div>
                 <div className="details-section"><p><strong>Date:</strong> {previewQuotation.date}</p><p><strong>Subject:</strong> {previewQuotation.subject}</p></div>
                 <p className="greeting">Dear Sir/Madam,</p><p className="message">We thank you for your enquiry and are pleased to submit our proposal for the design, manufacturing, supply, and installation of a fully automatic egg incubator and hatchery system.</p>
@@ -1272,7 +1325,7 @@ const QuotationManager = () => {
                     </div>
                   )}
                 </div>
-                <div className="footer-info"><div><strong>Address:</strong> 4/579, Kamaraj Nagar, Kadayalur, Kadayanallur (Taluk), Tenkasi (Dist) - 627857</div><div><strong>Phone:</strong> 63799 54120 | 81487 90953</div><div><strong>Email:</strong> picstechs@gmail.com</div><div><strong>GST No:</strong> 33CGPPP3557E12Q</div></div>
+                <div className="footer-info"><div><strong>Address:</strong> 4/579, Kamaraj Nagar,KADAYALURUTTI, Kadayanallur (Taluk), Tenkasi (Dist) - 627857</div><div><strong>Phone:</strong> 63799 54120 | 81487 90953</div><div><strong>Email:</strong> picstechs@gmail.com</div><div><strong>GST No:</strong> 33CGPPP3557E12Q</div></div>
               </div>
             </div>
           </div>
